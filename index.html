@@ -1,0 +1,1200 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>LED點數計算器 — 生三三</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&family=Noto+Sans+TC:wght@300;400;700&display=swap');
+
+  :root {
+    --bg: #010d14;
+    --bg2: #011824;
+    --primary: #00f0ff;
+    --primary-dim: #007b85;
+    --accent: #ff6a00;
+    --accent-dim: #7a3200;
+    --text: #cff8ff;
+    --text-dim: #4a8a90;
+    --border: #00f0ff44;
+    --border-bright: #00f0ffaa;
+    --glow: 0 0 12px #00f0ff88;
+    --glow-accent: 0 0 12px #ff6a0088;
+    --panel: #00111d;
+    --grid-line: #00f0ff0f;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Noto Sans TC', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+    position: relative;
+  }
+
+  /* Grid bg */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(var(--grid-line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Scanline overlay */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,240,255,0.015) 2px,
+      rgba(0,240,255,0.015) 4px
+    );
+    pointer-events: none;
+    z-index: 999;
+  }
+
+  .wrapper {
+    position: relative;
+    z-index: 1;
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 16px;
+  }
+
+  /* HEADER */
+  header {
+    text-align: center;
+    padding: 24px 0 18px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 20px;
+    position: relative;
+  }
+
+  .brand {
+    font-family: 'Orbitron', monospace;
+    font-size: clamp(10px, 2.5vw, 13px);
+    letter-spacing: 0.4em;
+    color: var(--primary-dim);
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+
+  .title {
+    font-family: 'Orbitron', monospace;
+    font-size: clamp(20px, 5vw, 36px);
+    font-weight: 900;
+    color: var(--primary);
+    text-shadow: var(--glow);
+    letter-spacing: 0.1em;
+    line-height: 1.1;
+  }
+
+  .title span {
+    color: var(--accent);
+    text-shadow: var(--glow-accent);
+  }
+
+  .subtitle {
+    margin-top: 6px;
+    font-size: 11px;
+    color: var(--text-dim);
+    letter-spacing: 0.2em;
+    font-family: 'Share Tech Mono', monospace;
+  }
+
+  /* TABS */
+  .tabs {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 20px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .tab-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    border-bottom: none;
+    color: var(--text-dim);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 12px;
+    padding: 8px 14px;
+    cursor: pointer;
+    letter-spacing: 0.1em;
+    transition: all 0.2s;
+    position: relative;
+    bottom: -1px;
+  }
+
+  .tab-btn.active {
+    background: var(--bg2);
+    border-color: var(--primary);
+    color: var(--primary);
+    text-shadow: var(--glow);
+    box-shadow: var(--glow);
+  }
+
+  .tab-btn:hover:not(.active) {
+    color: var(--text);
+    border-color: var(--border-bright);
+  }
+
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* RESET BTN */
+  .top-bar {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: 16px;
+  }
+
+  .btn-reset {
+    background: transparent;
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    font-family: 'Orbitron', monospace;
+    font-size: 11px;
+    padding: 8px 20px;
+    letter-spacing: 0.2em;
+    cursor: pointer;
+    text-transform: uppercase;
+    transition: all 0.2s;
+    box-shadow: var(--glow-accent);
+  }
+
+  .btn-reset:hover {
+    background: var(--accent);
+    color: #000;
+    box-shadow: 0 0 24px #ff6a00cc;
+  }
+
+  /* PANEL */
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    padding: 20px;
+    margin-bottom: 16px;
+    position: relative;
+  }
+
+  .panel::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--primary), transparent);
+  }
+
+  .panel-title {
+    font-family: 'Orbitron', monospace;
+    font-size: 11px;
+    letter-spacing: 0.3em;
+    color: var(--primary);
+    text-transform: uppercase;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .panel-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* FORM GRID */
+  .form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 14px;
+  }
+
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .field label {
+    font-size: 11px;
+    letter-spacing: 0.15em;
+    color: var(--text-dim);
+    font-family: 'Share Tech Mono', monospace;
+  }
+
+  .field label span {
+    color: var(--accent);
+  }
+
+  .input-row {
+    display: flex;
+    gap: 6px;
+  }
+
+  input[type="number"], input[type="text"], select {
+    background: #000d16;
+    border: 1px solid var(--border-bright);
+    color: var(--primary);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 16px;
+    padding: 8px 10px;
+    outline: none;
+    width: 100%;
+    transition: all 0.2s;
+    -moz-appearance: textfield;
+  }
+
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; }
+
+  input:focus, select:focus {
+    border-color: var(--primary);
+    box-shadow: var(--glow);
+    background: #001a28;
+  }
+
+  select {
+    cursor: pointer;
+    font-size: 13px;
+  }
+
+  select option { background: #000d16; }
+
+  /* TOGGLE ROW */
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .toggle-label {
+    font-size: 11px;
+    color: var(--text-dim);
+    font-family: 'Share Tech Mono', monospace;
+    letter-spacing: 0.1em;
+  }
+
+  .toggle-group {
+    display: flex;
+    gap: 0;
+  }
+
+  .toggle-btn {
+    background: transparent;
+    border: 1px solid var(--border-bright);
+    color: var(--text-dim);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    padding: 6px 14px;
+    cursor: pointer;
+    letter-spacing: 0.05em;
+    transition: all 0.2s;
+  }
+
+  .toggle-btn:first-child { border-right: none; }
+
+  .toggle-btn.active {
+    background: var(--primary);
+    color: #000;
+    border-color: var(--primary);
+    box-shadow: var(--glow);
+    font-weight: bold;
+  }
+
+  /* CALC BTN */
+  .btn-calc {
+    width: 100%;
+    background: transparent;
+    border: 2px solid var(--primary);
+    color: var(--primary);
+    font-family: 'Orbitron', monospace;
+    font-size: 14px;
+    font-weight: 700;
+    padding: 14px;
+    letter-spacing: 0.3em;
+    cursor: pointer;
+    text-transform: uppercase;
+    transition: all 0.25s;
+    box-shadow: var(--glow), inset 0 0 0 0 var(--primary);
+    margin-top: 8px;
+  }
+
+  .btn-calc:hover {
+    background: var(--primary);
+    color: #000;
+    box-shadow: 0 0 32px #00f0ffcc;
+  }
+
+  /* RESULT */
+  .result-panel {
+    background: var(--panel);
+    border: 2px solid var(--primary);
+    padding: 24px;
+    margin-bottom: 16px;
+    box-shadow: var(--glow);
+    display: none;
+  }
+
+  .result-panel.show { display: block; }
+
+  .result-main {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+  }
+
+  .result-num {
+    font-family: 'Orbitron', monospace;
+    font-size: clamp(32px, 8vw, 64px);
+    font-weight: 900;
+    color: var(--primary);
+    text-shadow: 0 0 20px #00f0ff, 0 0 40px #00f0ff88;
+    line-height: 1;
+  }
+
+  .result-x {
+    font-family: 'Orbitron', monospace;
+    font-size: clamp(20px, 5vw, 36px);
+    color: var(--accent);
+    text-shadow: var(--glow-accent);
+  }
+
+  .result-label {
+    text-align: center;
+    font-size: 11px;
+    color: var(--text-dim);
+    font-family: 'Share Tech Mono', monospace;
+    letter-spacing: 0.2em;
+    margin-bottom: 10px;
+  }
+
+  .result-detail {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 10px;
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+  }
+
+  .detail-item {
+    background: #000d16;
+    border: 1px solid var(--border);
+    padding: 10px 14px;
+  }
+
+  .detail-item .d-label {
+    font-size: 10px;
+    color: var(--text-dim);
+    font-family: 'Share Tech Mono', monospace;
+    letter-spacing: 0.15em;
+    margin-bottom: 4px;
+  }
+
+  .detail-item .d-val {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 16px;
+    color: var(--accent);
+  }
+
+  /* PREVIEW CANVAS */
+  .preview-wrap {
+    margin-bottom: 16px;
+    display: none;
+  }
+
+  .preview-wrap.show { display: block; }
+
+  #previewCanvas {
+    display: block;
+    margin: 0 auto;
+    border: 1px solid var(--border-bright);
+    box-shadow: var(--glow);
+  }
+
+  /* SCALE SECTION */
+  .scale-panel {
+    display: none;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    padding: 20px;
+    margin-bottom: 16px;
+  }
+
+  .scale-panel.show { display: block; }
+
+  .scale-input-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+  }
+
+  .scale-input-row input {
+    width: 100px;
+    font-size: 20px;
+    text-align: center;
+  }
+
+  .scale-result {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .scale-num {
+    font-family: 'Orbitron', monospace;
+    font-size: clamp(24px, 6vw, 48px);
+    font-weight: 900;
+    color: var(--accent);
+    text-shadow: var(--glow-accent);
+  }
+
+  .scale-x {
+    font-family: 'Orbitron', monospace;
+    font-size: clamp(18px, 4vw, 28px);
+    color: var(--primary);
+  }
+
+  /* FORMULA PAGE */
+  .formula-page {
+    font-family: 'Share Tech Mono', monospace;
+    line-height: 1.8;
+  }
+
+  .formula-section {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    padding: 20px;
+    margin-bottom: 16px;
+    position: relative;
+  }
+
+  .formula-section::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  }
+
+  .formula-h2 {
+    font-family: 'Orbitron', monospace;
+    color: var(--accent);
+    font-size: 13px;
+    letter-spacing: 0.2em;
+    margin-bottom: 14px;
+    text-shadow: var(--glow-accent);
+  }
+
+  .formula-box {
+    background: #000;
+    border: 1px solid var(--primary-dim);
+    padding: 14px 18px;
+    margin: 12px 0;
+    color: var(--primary);
+    font-size: 14px;
+    letter-spacing: 0.05em;
+    text-shadow: var(--glow);
+    overflow-x: auto;
+  }
+
+  .formula-text {
+    font-size: 13px;
+    color: var(--text);
+    margin: 8px 0;
+  }
+
+  .formula-text em {
+    color: var(--primary);
+    font-style: normal;
+  }
+
+  .formula-text strong {
+    color: var(--accent);
+  }
+
+  .formula-note {
+    font-size: 11px;
+    color: var(--text-dim);
+    border-left: 2px solid var(--accent);
+    padding-left: 12px;
+    margin-top: 10px;
+  }
+
+  /* MOBILE GUIDE PAGE */
+  .guide-page { font-family: 'Noto Sans TC', sans-serif; }
+
+  .guide-section {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    padding: 20px;
+    margin-bottom: 16px;
+    position: relative;
+  }
+
+  .guide-section::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--primary), transparent);
+  }
+
+  .guide-h2 {
+    font-family: 'Orbitron', monospace;
+    color: var(--primary);
+    font-size: 12px;
+    letter-spacing: 0.2em;
+    margin-bottom: 14px;
+    text-shadow: var(--glow);
+  }
+
+  .guide-os {
+    display: inline-block;
+    background: var(--primary);
+    color: #000;
+    font-family: 'Orbitron', monospace;
+    font-size: 10px;
+    padding: 3px 10px;
+    letter-spacing: 0.15em;
+    margin-bottom: 10px;
+  }
+
+  .guide-os.android {
+    background: var(--accent);
+  }
+
+  .guide-step {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 12px;
+    align-items: flex-start;
+  }
+
+  .step-num {
+    font-family: 'Orbitron', monospace;
+    font-size: 14px;
+    font-weight: 900;
+    color: var(--accent);
+    min-width: 24px;
+    text-shadow: var(--glow-accent);
+  }
+
+  .step-text {
+    font-size: 13px;
+    color: var(--text);
+    line-height: 1.7;
+  }
+
+  .step-text em {
+    color: var(--primary);
+    font-style: normal;
+    font-weight: bold;
+  }
+
+  /* FOOTER */
+  footer {
+    text-align: center;
+    padding: 20px 0;
+    border-top: 1px solid var(--border);
+    margin-top: 20px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    color: var(--text-dim);
+    letter-spacing: 0.2em;
+  }
+
+  /* UNIT SUFFIX */
+  .unit-suffix {
+    font-size: 11px;
+    color: var(--text-dim);
+    font-family: 'Share Tech Mono', monospace;
+    padding: 8px 6px;
+    white-space: nowrap;
+    border: 1px solid var(--border-bright);
+    border-left: none;
+    background: #000d16;
+    display: flex;
+    align-items: center;
+  }
+
+  /* BLINK ANIM */
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  .blink { animation: blink 2s infinite; }
+
+  /* RESPONSIVE */
+  @media (max-width: 480px) {
+    .panel { padding: 14px; }
+    .tab-btn { font-size: 10px; padding: 6px 10px; }
+    .result-num { font-size: 40px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrapper">
+
+  <header>
+    <div class="brand">Visual Design Team</div>
+    <div class="title">LED <span>點數</span> 計算器</div>
+    <div class="subtitle">生三三 · VJ & VISUAL DESIGN & VIDEO CREATIVE</div>
+  </header>
+
+  <!-- TABS -->
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('calc')">⬡ 計算器</button>
+    <button class="tab-btn" onclick="switchTab('formula')">∑ 計算原理</button>
+    <button class="tab-btn" onclick="switchTab('mobile')">📱 手機說明</button>
+  </div>
+
+  <!-- ===================== TAB: CALCULATOR ===================== -->
+  <div class="tab-panel active" id="tab-calc">
+
+    <div class="top-bar">
+      <button class="btn-reset" onclick="resetAll()">⟳ RESET</button>
+    </div>
+
+    <!-- MODULE SPEC -->
+    <div class="panel">
+      <div class="panel-title">01 · LED 模組規格</div>
+      <div class="form-grid">
+        <div class="field">
+          <label>模組寬度 <span>W</span></label>
+          <div class="input-row">
+            <input type="number" id="modW" placeholder="500" min="0" step="any" oninput="syncConvert('modW')">
+            <div class="unit-suffix" id="modW-unit">mm</div>
+          </div>
+        </div>
+        <div class="field">
+          <label>模組高度 <span>H</span></label>
+          <div class="input-row">
+            <input type="number" id="modH" placeholder="500" min="0" step="any" oninput="syncConvert('modH')">
+            <div class="unit-suffix" id="modH-unit">mm</div>
+          </div>
+        </div>
+        <div class="field">
+          <label>LED 間距 <span>P??</span></label>
+          <div class="input-row">
+            <input type="number" id="pitch" placeholder="3" min="0.1" step="any">
+            <div class="unit-suffix">mm</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- UNIT SYSTEM -->
+    <div class="panel">
+      <div class="panel-title">02 · 度量衡單位</div>
+      <div class="toggle-row">
+        <span class="toggle-label">輸入單位：</span>
+        <div class="toggle-group">
+          <button class="toggle-btn active" id="unit-mm" onclick="setUnit('mm')">mm</button>
+          <button class="toggle-btn" id="unit-cm" onclick="setUnit('cm')">cm</button>
+          <button class="toggle-btn" id="unit-m" onclick="setUnit('m')">m</button>
+          <button class="toggle-btn" id="unit-in" onclick="setUnit('in')">inch</button>
+          <button class="toggle-btn" id="unit-ft" onclick="setUnit('ft')">ft</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- SCREEN CONFIG -->
+    <div class="panel">
+      <div class="panel-title">03 · 屏幕拼接數量</div>
+      <div class="form-grid">
+        <div class="field">
+          <label>橫向模組數量 <span>(寬)</span></label>
+          <input type="number" id="cntW" placeholder="10" min="1" step="1">
+        </div>
+        <div class="field">
+          <label>縱向模組數量 <span>(高)</span></label>
+          <input type="number" id="cntH" placeholder="6" min="1" step="1">
+        </div>
+      </div>
+    </div>
+
+    <!-- ROUNDING MODE -->
+    <div class="panel">
+      <div class="panel-title">04 · 取整模式</div>
+      <div class="toggle-row">
+        <span class="toggle-label">計算模式：</span>
+        <div class="toggle-group">
+          <button class="toggle-btn active" id="round-floor" onclick="setRound('floor')">⌊ 無條件捨去</button>
+          <button class="toggle-btn" id="round-round" onclick="setRound('round')">◎ 四捨五入</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- CALCULATE -->
+    <button class="btn-calc" onclick="calculate()">▶ 計算 LED 點數</button>
+
+    <!-- RESULT -->
+    <div class="result-panel" id="resultPanel">
+      <div class="panel-title">計算結果 · RESULT</div>
+      <div class="result-label">總解析度 / TOTAL RESOLUTION</div>
+      <div class="result-main">
+        <div class="result-num" id="resW">—</div>
+        <div class="result-x">×</div>
+        <div class="result-num" id="resH">—</div>
+      </div>
+      <div class="result-label blink" id="resLabel">pixels</div>
+      <div class="result-detail" id="resDetail"></div>
+    </div>
+
+    <!-- PREVIEW CANVAS -->
+    <div class="preview-wrap" id="previewWrap">
+      <div class="panel-title" style="font-family:'Orbitron',monospace;font-size:11px;letter-spacing:.3em;color:var(--primary);text-transform:uppercase;margin-bottom:10px;">幾何預覽 · SCREEN PREVIEW</div>
+      <canvas id="previewCanvas"></canvas>
+    </div>
+
+    <!-- SCALE SECTION -->
+    <div class="scale-panel" id="scalePanel">
+      <div class="panel-title">比例縮放 · SCALE</div>
+      <div class="scale-input-row">
+        <span class="toggle-label">縮放比例：</span>
+        <input type="number" id="scalePercent" value="100" min="1" max="9999" step="1" oninput="calcScale()">
+        <div class="unit-suffix">%</div>
+      </div>
+      <div class="scale-result">
+        <div class="scale-num" id="scaleW">—</div>
+        <div class="scale-x">×</div>
+        <div class="scale-num" id="scaleH">—</div>
+      </div>
+      <div class="result-label" style="margin-top:8px;">scaled pixels</div>
+    </div>
+
+  </div><!-- /tab-calc -->
+
+  <!-- ===================== TAB: FORMULA ===================== -->
+  <div class="tab-panel" id="tab-formula">
+    <div class="formula-page">
+
+      <div class="formula-section">
+        <div class="formula-h2">∑ 什麼是 LED 點數？</div>
+        <p class="formula-text">LED 屏幕由無數個 <em>發光二極體（LED）</em> 組成。每一個 LED 就是一個「點」（Pixel）。整塊屏幕的 <strong>點數（解析度）</strong> 就是這些 LED 在水平和垂直方向的總數。</p>
+        <p class="formula-text" style="margin-top:10px;">點數決定了影像的細緻程度，也決定了我們製作視覺素材時畫布的基礎尺寸。</p>
+      </div>
+
+      <div class="formula-section">
+        <div class="formula-h2">① 單一模組的點數</div>
+        <p class="formula-text">每塊 LED 模組都有固定的物理尺寸（mm）與 LED 燈間距 P（mm）。</p>
+        <div class="formula-box">
+          模組橫向點數 = 模組寬度（mm） ÷ P（mm）<br>
+          模組縱向點數 = 模組高度（mm） ÷ P（mm）
+        </div>
+        <p class="formula-text"><strong>例：</strong> 模組 500mm × 500mm，使用 P3（間距 3mm）</p>
+        <div class="formula-box">
+          500 ÷ 3 = 166.66... → 取整 → <em>166 點</em><br>
+          500 ÷ 3 = 166.66... → 取整 → <em>166 點</em>
+        </div>
+        <p class="formula-note">取整規則（預設）：小數點以下<strong>無條件捨去</strong>。也可選擇四捨五入。</p>
+      </div>
+
+      <div class="formula-section">
+        <div class="formula-h2">② 整體屏幕的總點數</div>
+        <p class="formula-text">將多塊模組拼接起來，總點數就是模組點數 × 拼接數量。</p>
+        <div class="formula-box">
+          總橫向點數 = 模組橫向點數 × 橫向拼接數量<br>
+          總縱向點數 = 模組縱向點數 × 縱向拼接數量
+        </div>
+        <p class="formula-text"><strong>例：</strong> 上例模組（166×166），橫 10 塊、縱 6 塊</p>
+        <div class="formula-box">
+          總寬 = 166 × 10 = <em>1,660 點</em><br>
+          總高 = 166 × 6  = <em>996 點</em><br>
+          ∴ 解析度 = <em>1660 × 996</em>
+        </div>
+      </div>
+
+      <div class="formula-section">
+        <div class="formula-h2">③ 完整公式總覽</div>
+        <div class="formula-box">
+          設：
+            W  = 模組寬度 (mm)
+            H  = 模組高度 (mm)
+            P  = LED 間距 (mm)
+            Cw = 橫向模組數量
+            Ch = 縱向模組數量
+          ─────────────────────────────
+          模組點數：
+            pw = floor( W ÷ P )
+            ph = floor( H ÷ P )
+          ─────────────────────────────
+          總點數（解析度）：
+            TOTAL_W = pw × Cw
+            TOTAL_H = ph × Ch
+        </div>
+      </div>
+
+      <div class="formula-section">
+        <div class="formula-h2">④ 常用 P 規格快速對照</div>
+        <div class="formula-box">
+          P1.5 → 間距 1.5mm（細膩，適合近距離）<br>
+          P2   → 間距 2.0mm<br>
+          P2.5 → 間距 2.5mm<br>
+          P3   → 間距 3.0mm（室內主流）<br>
+          P4   → 間距 4.0mm<br>
+          P5   → 間距 5.0mm<br>
+          P6   → 間距 6.0mm<br>
+          P8   → 間距 8.0mm<br>
+          P10  → 間距 10.0mm（戶外主流）
+        </div>
+        <p class="formula-note">P 值越小 → 點密度越高 → 解析度越高 → 更適合近距觀看。<br>P 值越大 → 點密度越低 → 解析度越低 → 適合遠距大型戶外屏。</p>
+      </div>
+
+      <div class="formula-section">
+        <div class="formula-h2">⑤ 比例縮放公式</div>
+        <p class="formula-text">設計完成後，如需依比例縮放：</p>
+        <div class="formula-box">
+          縮放後寬 = floor( TOTAL_W × 百分比 ÷ 100 )<br>
+          縮放後高 = floor( TOTAL_H × 百分比 ÷ 100 )
+        </div>
+        <p class="formula-text">例：1660 × 996，縮放至 <strong>50%</strong></p>
+        <div class="formula-box">
+          1660 × 0.5 = 830<br>
+          996  × 0.5 = 498<br>
+          ∴ <em>830 × 498</em>
+        </div>
+      </div>
+
+    </div>
+  </div><!-- /tab-formula -->
+
+  <!-- ===================== TAB: MOBILE ===================== -->
+  <div class="tab-panel" id="tab-mobile">
+    <div class="guide-page">
+
+      <div class="guide-section">
+        <div class="guide-h2">📱 手機使用說明</div>
+        <p style="font-size:13px;color:var(--text);line-height:1.8;margin-bottom:12px;">
+          這個程式是一個純 HTML 檔案，<strong style="color:var(--primary);">完全離線運作</strong>，無需安裝任何 App，也不需要網路連線。你可以把它存到手機，隨時使用。
+        </p>
+      </div>
+
+      <div class="guide-section">
+        <div class="guide-os">iPhone / iOS</div>
+        <div class="guide-h2" style="margin-top:10px;">加到主畫面（推薦）</div>
+        <div class="guide-step">
+          <div class="step-num">01</div>
+          <div class="step-text">用 <em>Safari</em> 瀏覽器打開這個 HTML 檔案。（注意：不可用 Chrome 或 Firefox）</div>
+        </div>
+        <div class="guide-step">
+          <div class="step-num">02</div>
+          <div class="step-text">點擊畫面下方工具列的 <em>「分享」圖示</em>（方形加箭頭 ↑）。</div>
+        </div>
+        <div class="guide-step">
+          <div class="step-num">03</div>
+          <div class="step-text">在彈出選單中向下滑，點選 <em>「加入主畫面」</em>。</div>
+        </div>
+        <div class="guide-step">
+          <div class="step-num">04</div>
+          <div class="step-text">確認名稱後點 <em>「加入」</em>，程式圖示就會出現在主畫面，跟 App 一樣使用！</div>
+        </div>
+
+        <div class="guide-h2" style="margin-top:18px;">直接使用（不加到主畫面）</div>
+        <div class="guide-step">
+          <div class="step-num">01</div>
+          <div class="step-text">透過 <em>AirDrop、iCloud Drive、Line、Email</em> 等方式接收 HTML 檔案。</div>
+        </div>
+        <div class="guide-step">
+          <div class="step-num">02</div>
+          <div class="step-text">點擊檔案 → 選擇用 <em>Safari 打開</em>，即可使用（建議橫屏或用直屏均可）。</div>
+        </div>
+        <div class="guide-step">
+          <div class="step-num">03</div>
+          <div class="step-text">或先存至 <em>「檔案」App</em>，往後可直接從那裡開啟。</div>
+        </div>
+      </div>
+
+      <div class="guide-section">
+        <div class="guide-os android">Android</div>
+        <div class="guide-h2" style="margin-top:10px;">加到主畫面</div>
+        <div class="guide-step">
+          <div class="step-num">01</div>
+          <div class="step-text">用 <em>Chrome 瀏覽器</em>打開 HTML 檔案（長按檔案 → 選擇用 Chrome 開啟）。</div>
+        </div>
+        <div class="guide-step">
+          <div class="step-num">02</div>
+          <div class="step-text">點擊右上角的 <em>「⋮ 三點選單」</em>。</div>
+        </div>
+        <div class="guide-step">
+          <div class="step-num">03</div>
+          <div class="step-text">選擇 <em>「加入主畫面」</em> 或 <em>「新增至主螢幕」</em>，即可建立捷徑。</div>
+        </div>
+        <div class="guide-step">
+          <div class="step-num">04</div>
+          <div class="step-text">也可用 <em>Samsung Internet</em> 等其他瀏覽器，步驟類似。</div>
+        </div>
+      </div>
+
+      <div class="guide-section">
+        <div class="guide-h2">⚡ 使用技巧</div>
+        <div class="guide-step">
+          <div class="step-num">▸</div>
+          <div class="step-text">輸入數字時，點擊欄位後手機數字鍵盤會自動彈出。</div>
+        </div>
+        <div class="guide-step">
+          <div class="step-num">▸</div>
+          <div class="step-text">切換度量單位後，數值會<em>自動換算</em>，不需要手動重新輸入。</div>
+        </div>
+        <div class="guide-step">
+          <div class="step-num">▸</div>
+          <div class="step-text">計算完成後可直接截圖，方便在 LINE / Slack / Notion 等地方分享結果。</div>
+        </div>
+        <div class="guide-step">
+          <div class="step-num">▸</div>
+          <div class="step-text">完全離線，<em>現場勘景時沒有網路</em>也能正常使用。</div>
+        </div>
+        <div class="guide-step">
+          <div class="step-num">▸</div>
+          <div class="step-text">按下 <em>RESET</em> 可清空所有欄位與結果，快速開始下一組計算。</div>
+        </div>
+      </div>
+
+      <div class="guide-section">
+        <div class="guide-h2">🔒 隱私 & 離線說明</div>
+        <p style="font-size:13px;color:var(--text);line-height:1.8;">
+          本程式所有計算均在你的裝置本機執行，<strong style="color:var(--primary);">不上傳任何資料，不需要伺服器，不需要帳號</strong>。字型使用 Google Fonts（需網路連線時才會載入較精緻字型；離線時自動退回系統字型，功能不受影響）。
+        </p>
+      </div>
+
+    </div>
+  </div><!-- /tab-mobile -->
+
+  <footer>
+    ⬡ 生三三 VJ & Visual Design &amp; Video Creative · LED PIXEL CALCULATOR v1.0 ⬡
+  </footer>
+
+</div><!-- /wrapper -->
+
+<script>
+// ========== STATE ==========
+let currentUnit = 'mm';
+let roundMode = 'floor';
+let resultW = 0, resultH = 0;
+
+// Unit conversion to mm
+const toMm = {
+  mm: 1,
+  cm: 10,
+  m: 1000,
+  in: 25.4,
+  ft: 304.8
+};
+
+// ========== TABS ==========
+function switchTab(name) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  event.target.classList.add('active');
+}
+
+// ========== UNIT ==========
+function setUnit(u) {
+  const oldUnit = currentUnit;
+  currentUnit = u;
+  document.querySelectorAll('.toggle-btn[id^="unit-"]').forEach(b => b.classList.remove('active'));
+  document.getElementById('unit-' + u).classList.add('active');
+  // Update suffix labels
+  ['modW', 'modH'].forEach(id => {
+    document.getElementById(id + '-unit').textContent = u;
+    // Convert existing values
+    const el = document.getElementById(id);
+    if (el.value !== '' && el.value !== null) {
+      const mmVal = parseFloat(el.value) * toMm[oldUnit];
+      el.value = +(mmVal / toMm[u]).toFixed(6);
+    }
+  });
+}
+
+function syncConvert(id) { /* live update handled by setUnit */ }
+
+// ========== ROUNDING ==========
+function setRound(mode) {
+  roundMode = mode;
+  document.getElementById('round-floor').classList.toggle('active', mode === 'floor');
+  document.getElementById('round-round').classList.toggle('active', mode === 'round');
+}
+
+function applyRound(val) {
+  return roundMode === 'floor' ? Math.floor(val) : Math.round(val);
+}
+
+// ========== CALCULATE ==========
+function calculate() {
+  const modWInput = parseFloat(document.getElementById('modW').value);
+  const modHInput = parseFloat(document.getElementById('modH').value);
+  const pitch     = parseFloat(document.getElementById('pitch').value);
+  const cntW      = parseInt(document.getElementById('cntW').value);
+  const cntH      = parseInt(document.getElementById('cntH').value);
+
+  if (isNaN(modWInput) || isNaN(modHInput) || isNaN(pitch) || isNaN(cntW) || isNaN(cntH) ||
+      pitch <= 0 || cntW <= 0 || cntH <= 0 || modWInput <= 0 || modHInput <= 0) {
+    alert('請填寫所有欄位，且數值需大於 0。');
+    return;
+  }
+
+  // Convert to mm
+  const modW_mm = modWInput * toMm[currentUnit];
+  const modH_mm = modHInput * toMm[currentUnit];
+  // pitch is always in mm
+  const pitchMm = pitch;
+
+  const pxPerModW = applyRound(modW_mm / pitchMm);
+  const pxPerModH = applyRound(modH_mm / pitchMm);
+
+  resultW = pxPerModW * cntW;
+  resultH = pxPerModH * cntH;
+
+  // Show result
+  document.getElementById('resW').textContent = resultW.toLocaleString();
+  document.getElementById('resH').textContent = resultH.toLocaleString();
+  document.getElementById('resLabel').textContent = `pixels  ·  ${roundMode === 'floor' ? '無條件捨去' : '四捨五入'}`;
+
+  // Detail
+  const totalW_mm = modW_mm * cntW;
+  const totalH_mm = modH_mm * cntH;
+  document.getElementById('resDetail').innerHTML = `
+    <div class="detail-item"><div class="d-label">單模組點數</div><div class="d-val">${pxPerModW} × ${pxPerModH}</div></div>
+    <div class="detail-item"><div class="d-label">拼接數量</div><div class="d-val">${cntW} × ${cntH} 塊</div></div>
+    <div class="detail-item"><div class="d-label">屏幕物理尺寸</div><div class="d-val">${(totalW_mm/10).toFixed(1)} × ${(totalH_mm/10).toFixed(1)} cm</div></div>
+    <div class="detail-item"><div class="d-label">LED 間距 P</div><div class="d-val">P${pitchMm}</div></div>
+    <div class="detail-item"><div class="d-label">長寬比</div><div class="d-val">${simplifyRatio(resultW, resultH)}</div></div>
+    <div class="detail-item"><div class="d-label">總像素數</div><div class="d-val">${(resultW * resultH / 1000000).toFixed(2)} MP</div></div>
+  `;
+
+  document.getElementById('resultPanel').classList.add('show');
+  document.getElementById('scalePanel').classList.add('show');
+  document.getElementById('previewWrap').classList.add('show');
+
+  drawPreview(resultW, resultH);
+  calcScale();
+}
+
+// ========== RATIO ==========
+function gcd(a, b) { return b === 0 ? a : gcd(b, a % b); }
+function simplifyRatio(w, h) {
+  const d = gcd(w, h);
+  return `${w/d} : ${h/d}`;
+}
+
+// ========== PREVIEW CANVAS ==========
+function drawPreview(w, h) {
+  const canvas = document.getElementById('previewCanvas');
+  const wrap = document.getElementById('previewWrap');
+  const maxW = Math.min(wrap.clientWidth - 2, 600);
+  const maxH = 240;
+
+  let cw, ch;
+  const aspect = w / h;
+  if (aspect >= 1) {
+    cw = maxW;
+    ch = Math.round(maxW / aspect);
+    if (ch > maxH) { ch = maxH; cw = Math.round(maxH * aspect); }
+  } else {
+    ch = maxH;
+    cw = Math.round(maxH * aspect);
+    if (cw > maxW) { cw = maxW; ch = Math.round(maxW / aspect); }
+  }
+
+  canvas.width = cw;
+  canvas.height = ch;
+
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, cw, ch);
+
+  // Background
+  ctx.fillStyle = '#000d16';
+  ctx.fillRect(0, 0, cw, ch);
+
+  // Grid lines (simulate modules)
+  const mW = parseInt(document.getElementById('cntW').value) || 1;
+  const mH = parseInt(document.getElementById('cntH').value) || 1;
+  ctx.strokeStyle = '#00f0ff22';
+  ctx.lineWidth = 1;
+  for (let i = 1; i < mW; i++) {
+    const x = Math.round(cw * i / mW) + 0.5;
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, ch); ctx.stroke();
+  }
+  for (let i = 1; i < mH; i++) {
+    const y = Math.round(ch * i / mH) + 0.5;
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(cw, y); ctx.stroke();
+  }
+
+  // Border glow
+  ctx.strokeStyle = '#00f0ffcc';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(1, 1, cw - 2, ch - 2);
+
+  // Corner accent
+  const cs = 12;
+  ctx.strokeStyle = '#ff6a00';
+  ctx.lineWidth = 2;
+  [[0,0],[cw,0],[0,ch],[cw,ch]].forEach(([cx2,cy2]) => {
+    const sx = cx2 === 0 ? 1 : cw - 1;
+    const sy = cy2 === 0 ? 1 : ch - 1;
+    const dx = cx2 === 0 ? cs : -cs;
+    const dy = cy2 === 0 ? cs : -cs;
+    ctx.beginPath(); ctx.moveTo(sx+dx, sy); ctx.lineTo(sx, sy); ctx.lineTo(sx, sy+dy); ctx.stroke();
+  });
+
+  // Resolution text
+  ctx.fillStyle = '#00f0ffcc';
+  ctx.font = `bold ${Math.max(10, Math.min(16, cw/12))}px 'Orbitron', monospace`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(`${w} × ${h}`, cw/2, ch/2);
+}
+
+// ========== SCALE ==========
+function calcScale() {
+  if (!resultW || !resultH) return;
+  const pct = parseFloat(document.getElementById('scalePercent').value);
+  if (isNaN(pct) || pct <= 0) return;
+  document.getElementById('scaleW').textContent = Math.floor(resultW * pct / 100).toLocaleString();
+  document.getElementById('scaleH').textContent = Math.floor(resultH * pct / 100).toLocaleString();
+}
+
+// ========== RESET ==========
+function resetAll() {
+  ['modW','modH','pitch','cntW','cntH'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('scalePercent').value = 100;
+  document.getElementById('resultPanel').classList.remove('show');
+  document.getElementById('scalePanel').classList.remove('show');
+  document.getElementById('previewWrap').classList.remove('show');
+  document.getElementById('resW').textContent = '—';
+  document.getElementById('resH').textContent = '—';
+  document.getElementById('scaleW').textContent = '—';
+  document.getElementById('scaleH').textContent = '—';
+  resultW = 0; resultH = 0;
+  // Clear canvas
+  const canvas = document.getElementById('previewCanvas');
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+}
+</script>
+</body>
+</html>
